@@ -21,7 +21,8 @@ def list_goals(current_user_id):
 @savings_bp.route("/goals", methods=["POST"])
 @token_required
 def add_goal(current_user_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     title = data.get("title")
     target_amount = data.get("target_amount")
     initial_amount = data.get("initial_amount", 0.0)
@@ -46,7 +47,8 @@ def add_goal(current_user_id):
 @savings_bp.route("/goals/<goal_id>", methods=["PUT"])
 @token_required
 def edit_goal(current_user_id, goal_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     title = data.get("title")
     target_amount = data.get("target_amount")
     target_date = data.get("target_date")
@@ -79,7 +81,8 @@ def remove_goal(current_user_id, goal_id):
 @savings_bp.route("/goals/<goal_id>/deposit", methods=["POST"])
 @token_required
 def record_deposit(current_user_id, goal_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     amount = data.get("amount")
     note = data.get("note")
     deposit_date = data.get("deposit_date")

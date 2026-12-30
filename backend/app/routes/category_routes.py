@@ -20,7 +20,8 @@ def list_categories(current_user_id):
 @category_bp.route("", methods=["POST"])
 @token_required
 def add_category(current_user_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     name = data.get("name")
     cat_type = data.get("type")
     icon = data.get("icon", "Tag")
@@ -35,7 +36,8 @@ def add_category(current_user_id):
 @category_bp.route("/<category_id>", methods=["PUT"])
 @token_required
 def edit_category(current_user_id, category_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     name = data.get("name")
     icon = data.get("icon")
     color = data.get("color")

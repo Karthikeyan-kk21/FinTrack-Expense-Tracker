@@ -18,7 +18,7 @@ export const Header: React.FC<HeaderProps> = ({
   const { user } = useAuth();
 
   return (
-    <header className="sticky top-0 z-30 h-16 bg-white/80 backdrop-blur-md border-b border-surface-200/80 px-4 sm:px-8 flex items-center justify-between">
+    <header className="sticky top-0 z-30 h-16 bg-white/95 border-b border-surface-200/80 px-4 sm:px-8 flex items-center justify-between">
       <div className="flex items-center gap-3">
         <button
           onClick={onOpenSidebar}

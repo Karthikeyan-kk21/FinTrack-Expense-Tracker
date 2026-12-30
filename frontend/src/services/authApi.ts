@@ -19,19 +19,27 @@ export const authApi = {
     return res.data.data;
   },
 
+  logout: async (): Promise<void> => {
+    await api.post('/auth/logout');
+  },
+
   getMe: async (): Promise<User> => {
     const res = await api.get<ApiResponse<{ user: User }>>('/auth/me');
     return res.data.data.user;
   },
 
-  updateProfile: async (payload: UpdateProfilePayload): Promise<User> => {
-    const res = await api.put<ApiResponse<{ user: User }>>('/auth/profile', payload);
-    return res.data.data.user;
+  updateProfile: async (payload: UpdateProfilePayload): Promise<{ user: User; token?: string }> => {
+    const res = await api.put<ApiResponse<{ user: User; token?: string }>>('/auth/profile', payload);
+    return res.data.data;
   },
 
-  resetPassword: async (payload: { email: string; new_password: string }): Promise<{ message: string }> => {
+  forgotPassword: async (payload: { email: string }): Promise<{ message: string }> => {
+    const res = await api.post<ApiResponse<{ message: string }>>('/auth/forgot-password', payload);
+    return res.data.data;
+  },
+
+  resetPassword: async (payload: { token: string; new_password: string }): Promise<{ message: string }> => {
     const res = await api.post<ApiResponse<{ message: string }>>('/auth/reset-password', payload);
     return res.data.data;
   },
 };
-

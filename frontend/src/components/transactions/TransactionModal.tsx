@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Modal } from '../common/Modal';
 import { Input } from '../common/Input';
 import { Select } from '../common/Select';
@@ -15,6 +15,8 @@ interface TransactionModalProps {
   initialData?: Transaction | null;
 }
 
+const getLocalToday = () => new Date().toLocaleDateString('en-CA');
+
 export const TransactionModal: React.FC<TransactionModalProps> = ({
   isOpen,
   onClose,
@@ -29,54 +31,49 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
   const [amount, setAmount] = useState<string>('');
   const [title, setTitle] = useState<string>('');
   const [description, setDescription] = useState<string>('');
-  const [transactionDate, setTransactionDate] = useState<string>(
-    new Date().toISOString().split('T')[0]
-  );
+  const [transactionDate, setTransactionDate] = useState<string>(getLocalToday);
 
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [allCategories, setAllCategories] = useState<Category[]>([]);
   const [isLoadingCategories, setIsLoadingCategories] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const filteredCategories = useMemo(
+    () => allCategories.filter((c) => c.type === type),
+    [allCategories, type]
+  );
+
   // Reset or load initial data when modal opens
   useEffect(() => {
-    if (isOpen) {
-      if (initialData) {
-        setType(initialData.type);
-        setCategoryId(initialData.category_id);
-        setAmount(String(initialData.amount));
-        setTitle(initialData.title);
-        setDescription(initialData.description || '');
-        setTransactionDate(initialData.transaction_date);
-      } else {
-        setType('expense');
-        setCategoryId('');
-        setAmount('');
-        setTitle('');
-        setDescription('');
-        setTransactionDate(new Date().toISOString().split('T')[0]);
-      }
-      setErrors({});
+    if (!isOpen) return;
+    if (initialData) {
+      setType(initialData.type);
+      setCategoryId(initialData.category_id);
+      setAmount(String(initialData.amount));
+      setTitle(initialData.title);
+      setDescription(initialData.description || '');
+      setTransactionDate(initialData.transaction_date);
+    } else {
+      setType('expense');
+      setCategoryId('');
+      setAmount('');
+      setTitle('');
+      setDescription('');
+      setTransactionDate(getLocalToday());
     }
+    setErrors({});
   }, [isOpen, initialData]);
 
-  // Load categories matching current type
+  // Fetch all categories once when modal opens (makes switching Expense/Income instant)
   useEffect(() => {
     if (!isOpen) return;
     let isMounted = true;
     setIsLoadingCategories(true);
 
     categoryApi
-      .getAll(type)
+      .getAll()
       .then((cats) => {
-        if (!isMounted) return;
-        setCategories(cats);
-        // If current categoryId is not in the list, set to first one
-        if (cats.length > 0 && (!categoryId || !cats.some((c) => c.id === categoryId))) {
-          if (!initialData || initialData.type !== type) {
-            setCategoryId(cats[0].id);
-          }
-        }
+        if (isMounted) setAllCategories(cats);
       })
       .catch((err) => {
         if (isMounted) error(err.message || 'Failed to load categories');
@@ -88,7 +85,34 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
     return () => {
       isMounted = false;
     };
-  }, [type, isOpen]);
+  }, [isOpen]);
+
+  // Keep categoryId valid for the currently selected transaction type
+  useEffect(() => {
+    if (!isOpen || filteredCategories.length === 0) return;
+
+    if (initialData && initialData.type === type && filteredCategories.some((c) => c.id === initialData.category_id)) {
+      if (!categoryId || !filteredCategories.some((c) => c.id === categoryId)) {
+        setCategoryId(initialData.category_id);
+      }
+      return;
+    }
+
+    if (!categoryId || !filteredCategories.some((c) => c.id === categoryId)) {
+      setCategoryId(filteredCategories[0].id);
+    }
+  }, [isOpen, type, filteredCategories, initialData, categoryId]);
+
+  const handleTypeChange = (nextType: CategoryType) => {
+    if (nextType === type) return;
+    setType(nextType);
+    const matching = allCategories.filter((c) => c.type === nextType);
+    if (initialData && initialData.type === nextType && matching.some((c) => c.id === initialData.category_id)) {
+      setCategoryId(initialData.category_id);
+    } else {
+      setCategoryId(matching[0]?.id || '');
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -127,6 +151,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
         });
         success('Transaction added successfully');
       }
+      window.dispatchEvent(new CustomEvent('transaction-updated'));
       onSuccess();
       onClose();
     } catch (err: unknown) {
@@ -154,7 +179,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           <div className="grid grid-cols-2 gap-2 bg-surface-100 p-1 rounded-xl">
             <button
               type="button"
-              onClick={() => setType('expense')}
+              onClick={() => handleTypeChange('expense')}
               className={`py-2 text-xs font-bold rounded-lg transition-all ${
                 type === 'expense'
                   ? 'bg-rose-600 text-white shadow-sm'
@@ -165,7 +190,7 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setType('income')}
+              onClick={() => handleTypeChange('income')}
               className={`py-2 text-xs font-bold rounded-lg transition-all ${
                 type === 'income'
                   ? 'bg-emerald-600 text-white shadow-sm'
@@ -216,10 +241,10 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           label="Category"
           value={categoryId}
           onChange={(e) => setCategoryId(e.target.value)}
-          options={categories.map((c) => ({ value: c.id, label: c.name }))}
+          options={filteredCategories.map((c) => ({ value: c.id, label: c.name }))}
           error={errors.categoryId}
-          disabled={isLoadingCategories}
-          placeholder={isLoadingCategories ? 'Loading categories...' : 'Select Category'}
+          disabled={isLoadingCategories && filteredCategories.length === 0}
+          placeholder={isLoadingCategories && filteredCategories.length === 0 ? 'Loading categories...' : 'Select Category'}
           required
         />
 

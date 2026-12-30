@@ -47,6 +47,7 @@ export const Transactions: React.FC = () => {
 
   // Filters state
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<CategoryType | ''>('');
   const [categoryId, setCategoryId] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -69,6 +70,14 @@ export const Transactions: React.FC = () => {
       .catch((err) => error(err.message || 'Failed to load categories'));
   }, []);
 
+  // Debounce search input to avoid firing API requests on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   // Fetch transactions based on filter state
   const fetchTransactions = useCallback(async () => {
     setIsLoading(true);
@@ -80,7 +89,7 @@ export const Transactions: React.FC = () => {
         sort_order: sortOrder,
       };
 
-      if (search.trim()) filters.search = search.trim();
+      if (debouncedSearch.trim()) filters.search = debouncedSearch.trim();
       if (typeFilter) filters.type = typeFilter;
       if (categoryId) filters.category_id = categoryId;
       if (startDate) filters.start_date = startDate;
@@ -94,10 +103,16 @@ export const Transactions: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [page, search, typeFilter, categoryId, startDate, endDate, sortBy, sortOrder]);
+  }, [page, debouncedSearch, typeFilter, categoryId, startDate, endDate, sortBy, sortOrder]);
 
   useEffect(() => {
     fetchTransactions();
+  }, [fetchTransactions]);
+
+  useEffect(() => {
+    const handleRefresh = () => fetchTransactions();
+    window.addEventListener('transaction-updated', handleRefresh);
+    return () => window.removeEventListener('transaction-updated', handleRefresh);
   }, [fetchTransactions]);
 
   const handleResetFilters = () => {

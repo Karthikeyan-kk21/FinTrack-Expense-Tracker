@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 interface ModalProps {
@@ -41,11 +42,11 @@ export const Modal: React.FC<ModalProps> = ({
     xl: 'max-w-xl',
   };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-surface-950/60 backdrop-blur-sm transition-opacity duration-300"
+        className="fixed inset-0 bg-surface-950/55 transition-opacity duration-200"
         onClick={onClose}
       />
 
@@ -73,6 +74,7 @@ export const Modal: React.FC<ModalProps> = ({
           <div className="px-6 py-5">{children}</div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

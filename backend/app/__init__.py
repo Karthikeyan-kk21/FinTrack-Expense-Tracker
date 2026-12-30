@@ -22,10 +22,17 @@ def create_app(config_class=Config):
     migrate.init_app(flask_app, db)
     cors.init_app(
         flask_app,
-        resources={r"/api/*": {"origins": "*"}},
+        resources={r"/api/*": {"origins": flask_app.config["CORS_ORIGIN"]}},
         supports_credentials=True,
         allow_headers=["Content-Type", "Authorization"]
     )
+
+    @flask_app.after_request
+    def set_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
     # Register Global Error Handlers
     register_error_handlers(flask_app)

@@ -36,13 +36,16 @@ def list_transactions(current_user_id):
         page=page,
         limit=limit
     )
+    if status_code != 200:
+        return error_response(result.get("error", "Failed to fetch transactions"), code="TRANSACTION_ERROR", status_code=status_code)
 
     return success_response(data=result, message="Transactions retrieved")
 
 @transaction_bp.route("", methods=["POST"])
 @token_required
 def add_transaction(current_user_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     category_id = data.get("category_id")
     t_type = data.get("type")
     amount = data.get("amount")
@@ -77,7 +80,8 @@ def get_transaction(current_user_id, transaction_id):
 @transaction_bp.route("/<transaction_id>", methods=["PUT"])
 @token_required
 def edit_transaction(current_user_id, transaction_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     result, status_code = update_transaction(current_user_id, transaction_id, data)
     if status_code != 200:
         return error_response(result.get("error", "Failed to update transaction"), code="TRANSACTION_ERROR", status_code=status_code)

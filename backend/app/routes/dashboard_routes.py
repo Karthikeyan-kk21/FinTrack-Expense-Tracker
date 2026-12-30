@@ -5,7 +5,7 @@ from app.services.analytics_service import (
     get_category_breakdown
 )
 from app.utils.auth_decorator import token_required
-from app.utils.error_handlers import success_response
+from app.utils.error_handlers import success_response, error_response
 
 dashboard_bp = Blueprint("dashboard", __name__, url_prefix="/api/dashboard")
 
@@ -30,4 +30,6 @@ def category_breakdown(current_user_id):
     c_type = request.args.get("type", "expense")
 
     result, status_code = get_category_breakdown(current_user_id, month=month, year=year, category_type=c_type)
+    if status_code != 200:
+        return error_response(result.get("error", "Failed to fetch category breakdown"), code="DASHBOARD_ERROR", status_code=status_code)
     return success_response(data=result, message="Category breakdown retrieved")

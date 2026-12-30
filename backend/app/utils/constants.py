@@ -19,3 +19,5 @@ DEFAULT_INCOME_CATEGORIES = [
     {"name": "Gifts & Grants", "icon": "Gift", "color": "#EC4899"},
     {"name": "Other Income", "icon": "PlusCircle", "color": "#64748B"},
 ]
+
+SUPPORTED_CURRENCIES = {"INR", "USD", "EUR", "GBP", "CAD", "AUD", "SGD", "JPY"}

@@ -81,6 +81,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    authApi.logout().catch(() => {});
     setUser(null);
     setToken(null);
     localStorage.removeItem('token');
@@ -90,9 +91,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const updateProfile = async (payload: UpdateProfilePayload) => {
     try {
-      const updatedUser = await authApi.updateProfile(payload);
-      setUser(updatedUser);
-      localStorage.setItem('user', JSON.stringify(updatedUser));
+      const data = await authApi.updateProfile(payload);
+      setUser(data.user);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      if (data.token) {
+        setToken(data.token);
+        localStorage.setItem('token', data.token);
+      }
       success('Profile updated successfully!');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to update profile';

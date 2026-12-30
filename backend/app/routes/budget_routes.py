@@ -16,12 +16,15 @@ def list_budgets(current_user_id):
     year = request.args.get("year", type=int)
 
     result, status_code = get_budgets(current_user_id, month=month, year=year)
+    if status_code != 200:
+        return error_response(result.get("error", "Failed to fetch budgets"), code="BUDGET_ERROR", status_code=status_code)
     return success_response(data=result, message="Budgets retrieved")
 
 @budget_bp.route("", methods=["POST"])
 @token_required
 def save_budget(current_user_id):
-    data = request.get_json() or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     category_id = data.get("category_id")
     amount = data.get("amount")
     month = data.get("month")

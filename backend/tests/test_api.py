@@ -37,19 +37,51 @@ def test_auth_registration_and_login(client):
     })
     assert bad_login.status_code == 401
 
-    # 5. Reset password
-    reset_res = client.post("/api/auth/reset-password", json={
+    # 5. Unauthenticated reset without token is rejected
+    unauth_reset = client.post("/api/auth/reset-password", json={
         "email": "alex@example.com",
+        "new_password": "newsuperpassword123"
+    })
+    assert unauth_reset.status_code == 400
+
+    # 6. Forgot-password returns generic 200 (no email enumeration)
+    forgot_res = client.post("/api/auth/forgot-password", json={
+        "email": "nonexistent@example.com"
+    })
+    assert forgot_res.status_code == 200
+
+    # 7. Token-verified password reset succeeds and revokes old tokens
+    from app.models.user import User
+    from app.utils.auth_decorator import generate_password_reset_token
+    with client.application.app_context():
+        user = User.query.filter_by(email="alex@example.com").first()
+        reset_token = generate_password_reset_token(user.id, user.token_version)
+
+    reset_res = client.post("/api/auth/reset-password", json={
+        "token": reset_token,
         "new_password": "newsuperpassword123"
     })
     assert reset_res.status_code == 200
 
-    # 6. Login with new password
+    # Reusing the same reset token fails
+    reuse_res = client.post("/api/auth/reset-password", json={
+        "token": reset_token,
+        "new_password": "anotherpassword123"
+    })
+    assert reuse_res.status_code == 400
+
+    # 8. Login with new password
     new_login = client.post("/api/auth/login", json={
         "email": "alex@example.com",
         "password": "newsuperpassword123"
     })
     assert new_login.status_code == 200
+
+    # 9. Logout revokes access token
+    token = new_login.get_json()["data"]["token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post("/api/auth/logout", headers=headers).status_code == 200
+    assert client.get("/api/auth/me", headers=headers).status_code == 401
 
 
 def test_default_categories_seeded_and_crud(client, auth_headers):
@@ -193,3 +225,62 @@ def test_profile_update_email_and_name(client, auth_headers):
     user = upd_res.get_json()["data"]["user"]
     assert user["name"] == "Jane Updated"
     assert user["email"] == "jane.updated@example.com"
+
+
+def test_security_and_validation_regressions(client, auth_headers):
+    cat_res = client.get("/api/categories", headers=auth_headers)
+    categories = cat_res.get_json()["data"]
+    food_cat = next(c for c in categories if c["name"] == "Food & Dining")
+
+    # 1. NaN / Infinity / non-string inputs rejected with 400 (not 500)
+    for bad_amt in ["NaN", "Infinity", "-Infinity", "1e20", True]:
+        res = client.post("/api/transactions", headers=auth_headers, json={
+            "title": "Bad Amount",
+            "category_id": food_cat["id"],
+            "type": "expense",
+            "amount": bad_amt,
+        })
+        assert res.status_code == 400
+
+    non_str = client.post("/api/transactions", headers=auth_headers, json={
+        "title": 12345,
+        "category_id": food_cat["id"],
+        "type": "expense",
+        "amount": 100,
+    })
+    assert non_str.status_code == 400
+
+    # 2. Updating transaction type without matching category is rejected
+    tx_res = client.post("/api/transactions", headers=auth_headers, json={
+        "title": "Lunch",
+        "category_id": food_cat["id"],
+        "type": "expense",
+        "amount": 250.55,
+    })
+    assert tx_res.status_code == 201
+    tx_id = tx_res.get_json()["data"]["transaction"]["id"]
+
+    mismatch_res = client.put(f"/api/transactions/{tx_id}", headers=auth_headers, json={
+        "type": "income",
+    })
+    assert mismatch_res.status_code == 400
+
+    # 3. Invalid currency and hex color rejected
+    assert client.put("/api/auth/profile", headers=auth_headers, json={"currency": "FAKE"}).status_code == 400
+    assert client.post("/api/categories", headers=auth_headers, json={
+        "name": "Bad Color",
+        "type": "expense",
+        "color": "not-a-hex",
+    }).status_code == 400
+
+    # 4. Invalid initial_amount in savings goal returns 400 instead of silently defaulting to 0
+    assert client.post("/api/savings/goals", headers=auth_headers, json={
+        "title": "Goal",
+        "target_amount": 1000,
+        "initial_amount": "abc",
+    }).status_code == 400
+
+    # 5. Invalid date filters and budget periods return 400
+    assert client.get("/api/transactions?start_date=not-a-date", headers=auth_headers).status_code == 400
+    assert client.get("/api/budgets?month=13&year=2026", headers=auth_headers).status_code == 400
+    assert client.get("/api/dashboard/category-breakdown?type=invalid", headers=auth_headers).status_code == 400
