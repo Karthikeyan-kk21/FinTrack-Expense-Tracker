@@ -4,6 +4,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 65000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -27,10 +28,10 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      // Clear token if expired/invalid
+      // Clear token only on an actual 401 from the backend (never on network/5xx cold-start errors)
       localStorage.removeItem('token');
       localStorage.removeItem('user');
-      // If we are not on login or register, redirect
+      window.dispatchEvent(new CustomEvent('auth-unauthorized'));
       if (!window.location.pathname.includes('/login') && !window.location.pathname.includes('/register')) {
         window.location.href = '/login';
       }

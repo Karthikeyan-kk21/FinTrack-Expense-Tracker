@@ -27,7 +27,7 @@ class Config:
             raise RuntimeError("JWT_SECRET_KEY must be set to a strong value in production.")
 
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(
-        hours=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRES_HOURS", 24))
+        hours=int(os.getenv("JWT_ACCESS_TOKEN_EXPIRES_HOURS", 720))
     )
 
     # Handle postgres:// to postgresql+psycopg:// for compatibility with SQLAlchemy 2.0 & psycopg 3
