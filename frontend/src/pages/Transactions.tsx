@@ -304,7 +304,65 @@ export const Transactions: React.FC = () => {
           />
         ) : (
           <div>
-            <div className="overflow-x-auto">
+            {/* Mobile Card List (no horizontal scrolling needed) */}
+            <div className="md:hidden divide-y divide-surface-100">
+              {transactions.map((tx) => {
+                const IconComp = getCategoryIcon(tx.category_icon);
+                return (
+                  <div key={tx.id} className="p-4 flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div
+                        className="w-10 h-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
+                        style={{ backgroundColor: tx.category_color }}
+                      >
+                        <IconComp className="w-5 h-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-surface-900 truncate">{tx.title}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="text-[11px] font-medium text-surface-600 bg-surface-100 px-2 py-0.5 rounded-md">
+                            {tx.category_name}
+                          </span>
+                          <span className="text-[11px] text-surface-400">
+                            {formatDate(tx.transaction_date)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-2 shrink-0">
+                      <span
+                        className={`font-bold text-sm ${
+                          tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        {tx.type === 'income' ? '+' : '-'}
+                        {formatCurrency(tx.amount, currency)}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handleOpenEdit(tx)}
+                          className="p-1.5 text-surface-500 hover:text-brand-600 bg-surface-100 hover:bg-brand-50 rounded-lg transition-colors"
+                          title="Edit transaction"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => setDeleteId(tx.id)}
+                          className="p-1.5 text-surface-500 hover:text-rose-600 bg-surface-100 hover:bg-rose-50 rounded-lg transition-colors"
+                          title="Delete transaction"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-surface-50/80 border-b border-surface-200/80 text-[11px] font-bold uppercase tracking-wider text-surface-500">

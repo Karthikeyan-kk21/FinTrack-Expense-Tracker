@@ -10,6 +10,8 @@ import {
   Target,
   Sparkles,
   PieChart as PieIcon,
+  Edit2,
+  Trash2,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -24,10 +26,12 @@ import {
   Cell,
 } from 'recharts';
 import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import { dashboardApi } from '../services/dashboardApi';
 import { budgetApi } from '../services/budgetApi';
 import { savingsApi } from '../services/savingsApi';
-import { DashboardSummary, MonthlyTrend, CategoryBreakdownItem, Budget, SavingsGoal } from '../types';
+import { transactionApi } from '../services/transactionApi';
+import { DashboardSummary, MonthlyTrend, CategoryBreakdownItem, Budget, SavingsGoal, Transaction } from '../types';
 import { formatCurrency, formatDate, getCategoryIcon } from '../utils';
 import { StatCard } from '../components/common/StatCard';
 import { Card } from '../components/common/Card';
@@ -36,6 +40,7 @@ import { ProgressBar } from '../components/common/ProgressBar';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { CardSkeleton, TableSkeleton } from '../components/common/SkeletonLoader';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { TransactionModal } from '../components/transactions/TransactionModal';
 
 // Custom Callout Label for Classic Solid Pie Chart
@@ -63,6 +68,7 @@ const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, per
 
 export const Dashboard: React.FC = () => {
   const { user } = useAuth();
+  const { success, error } = useToast();
   const currency = user?.currency || 'INR';
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -73,6 +79,9 @@ export const Dashboard: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const fetchDashboardData = useCallback(async () => {
     setIsLoading(true);
@@ -105,6 +114,21 @@ export const Dashboard: React.FC = () => {
     window.addEventListener('transaction-updated', handleRefresh);
     return () => window.removeEventListener('transaction-updated', handleRefresh);
   }, [fetchDashboardData]);
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteId) return;
+    setIsDeleting(true);
+    try {
+      await transactionApi.delete(deleteId);
+      success('Transaction deleted successfully');
+      setDeleteId(null);
+      fetchDashboardData();
+    } catch (err: unknown) {
+      error(err instanceof Error ? err.message : 'Failed to delete transaction');
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   if (isLoading && !summary) {
     return (
@@ -155,7 +179,10 @@ export const Dashboard: React.FC = () => {
         <div className="relative z-10 flex items-center gap-3">
           <Button
             variant="primary"
-            onClick={() => setIsAddModalOpen(true)}
+            onClick={() => {
+              setEditingTx(null);
+              setIsAddModalOpen(true);
+            }}
             leftIcon={<Plus className="w-4 h-4" />}
           >
             Record Transaction
@@ -562,7 +589,8 @@ export const Dashboard: React.FC = () => {
                   <th className="pb-3 pl-2">Transaction</th>
                   <th className="pb-3">Category</th>
                   <th className="pb-3">Date</th>
-                  <th className="pb-3 text-right pr-2">Amount</th>
+                  <th className="pb-3 text-right">Amount</th>
+                  <th className="pb-3 text-right pr-2">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-100 text-sm">
@@ -596,7 +624,7 @@ export const Dashboard: React.FC = () => {
                       <td className="py-3 text-xs text-surface-500 whitespace-nowrap">
                         {formatDate(tx.transaction_date)}
                       </td>
-                      <td className="py-3 text-right pr-2 whitespace-nowrap">
+                      <td className="py-3 text-right whitespace-nowrap">
                         <span
                           className={`font-bold ${
                             tx.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
@@ -605,6 +633,27 @@ export const Dashboard: React.FC = () => {
                           {tx.type === 'income' ? '+' : '-'}
                           {formatCurrency(tx.amount, currency)}
                         </span>
+                      </td>
+                      <td className="py-3 text-right pr-2 whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => {
+                              setEditingTx(tx);
+                              setIsAddModalOpen(true);
+                            }}
+                            className="p-1.5 text-surface-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition-colors"
+                            title="Edit transaction"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={() => setDeleteId(tx.id)}
+                            className="p-1.5 text-surface-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            title="Delete transaction"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -615,11 +664,26 @@ export const Dashboard: React.FC = () => {
         )}
       </Card>
 
-      {/* Add Transaction Modal */}
+      {/* Add / Edit Transaction Modal */}
       <TransactionModal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => {
+          setIsAddModalOpen(false);
+          setEditingTx(null);
+        }}
         onSuccess={fetchDashboardData}
+        initialData={editingTx}
+      />
+
+      {/* Delete Confirmation */}
+      <ConfirmDialog
+        isOpen={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        onConfirm={handleDeleteConfirm}
+        title="Delete Transaction"
+        message="Are you sure you want to delete this transaction? This action cannot be undone and will affect your dashboard balances."
+        confirmLabel="Delete Transaction"
+        isLoading={isDeleting}
       />
     </div>
   );
